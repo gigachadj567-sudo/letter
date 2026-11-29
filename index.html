@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>給妳的一封信</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at 50% 20%, #fffaf9 0%, #f7e8e4 60%, #eed8d2 100%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      color: #4a3b38;
+    }
+
+    .serif-font {
+      font-family: 'Noto Serif TC', serif;
+    }
+
+    /* 3D 透視舞台 */
+    .stage {
+      perspective: 1200px;
+      width: 100%;
+      max-width: 340px;
+      margin: 28px auto 16px;
+    }
+
+    /* 信封主容器 */
+    .envelope-wrapper {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .envelope-wrapper:not(.open):active {
+      transform: scale(0.97);
+    }
+
+    /* 信封底背板 */
+    .envelope-back {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(145deg, #dfbfb6, #cfa89d);
+      border-radius: 14px;
+      box-shadow: 0 22px 45px rgba(122, 76, 66, 0.22), 0 4px 12px rgba(122, 76, 66, 0.1);
+      z-index: 1;
+    }
+
+    /* 信紙本體 */
+    .letter-card {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      height: 192px;
+      background-color: #fffdf9;
+      background-image: repeating-linear-gradient(
+        transparent,
+        transparent 31px,
+        #f4ebe6 32px
+      );
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      transition: all 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+      z-index: 2;
+      border: 1px solid #efe2db;
+    }
+
+    /* 抽出信紙過渡動畫 */
+    .envelope-wrapper.pulling .letter-card {
+      transform: translateY(-65px);
+    }
+
+    /* 完全展開閱讀模式 */
+    .envelope-wrapper.open .letter-card {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      right: auto;
+      bottom: auto;
+      transform: translate(-50%, -50%);
+      width: 90vw;
+      max-width: 400px;
+      height: auto;
+      max-height: 82dvh;
+      overflow-y: auto;
+      z-index: 50;
+      padding: 28px 24px;
+      background-image: none;
+      background-color: #fffdf9;
+      box-shadow: 0 28px 65px rgba(74, 45, 38, 0.3);
+      border: 1px solid #ebd9d0;
+    }
+
+    /* 左右兩側信封折邊 (使用 clip-path 絕對不破圖) */
+    .envelope-side-left {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #f3e0da 0%, #e8cfc7 100%);
+      clip-path: polygon(0 0, 52% 52%, 0 100%);
+      border-radius: 14px 0 0 14px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .envelope-side-right {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(225deg, #f0dcd5 0%, #e4c8bf 100%);
+      clip-path: polygon(100% 0, 48% 52%, 100% 100%);
+      border-radius: 0 14px 14px 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* 底部信封袋折邊 */
+    .envelope-bottom {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, #ebd2ca 0%, #f5e5e0 100%);
+      clip-path: polygon(0 100%, 50% 48%, 100% 100%);
+      border-radius: 0 0 14px 14px;
+      z-index: 4;
+      pointer-events: none;
+      filter: drop-shadow(0 -3px 6px rgba(120, 75, 65, 0.08));
+    }
+
+    /* 信封上蓋三角形 */
+    .envelope-flap {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, #e5c5bc 0%, #d8b2a7 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 58%);
+      border-radius: 14px 14px 0 0;
+      transform-origin: top center;
+      transition: transform 0.65s cubic-bezier(0.4, 0, 0.2, 1), z-index 0.2s linear 0.25s;
+      z-index: 5;
+      pointer-events: none;
+      filter: drop-shadow(0 5px 8px rgba(110, 65, 55, 0.14));
+    }
+
+    .envelope-wrapper.open .envelope-flap,
+    .envelope-wrapper.pulling .envelope-flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+
+    /* 火漆封蠟印章 */
+    .wax-seal {
+      position: absolute;
+      top: 56%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 58px;
+      height: 58px;
+      background: radial-gradient(circle at 32% 30%, #e06d67, #b33b36 70%, #8f2925 100%);
+      border-radius: 50%;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 8px 18px rgba(153, 48, 43, 0.38),
+        inset 0 2px 5px rgba(255, 255, 255, 0.38),
+        inset 0 -3px 6px rgba(95, 20, 18, 0.45);
+      border: 3px solid #c94c46;
+      transition: all 0.35s ease;
+      animation: sealBeat 2.4s infinite ease-in-out;
+    }
+
+    /* 火漆印章內圈壓紋 */
+    .wax-seal::after {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 230, 228, 0.35);
+    }
+
+    .envelope-wrapper.open .wax-seal,
+    .envelope-wrapper.pulling .wax-seal {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.5);
+      pointer-events: none;
+      animation: none;
+    }
+
+    /* 背景毛玻璃遮罩 */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(54, 37, 33, 0.48);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+      z-index: 40;
+    }
+
+    .backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    @keyframes sealBeat {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.06); }
+    }
+
+    @keyframes floatHint {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .hint-bounce {
+      animation: floatHint 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部引導標題 -->
+  <div id="headerText" class="text-center mb-1 transition-opacity duration-500">
+    <p class="text-[11px] tracking-[0.28em] text-[#9e7b72] uppercase mb-1.5 font-medium">A Letter For You</p>
+    <h1 class="serif-font text-[22px] font-bold text-[#5c433d] tracking-wide">有一封信想親手交給妳</h1>
+  </div>
+
+  <!-- 遮罩背景 -->
+  <div id="backdrop" class="backdrop"></div>
+
+  <!-- 3D 折疊信封舞台 -->
+  <div class="stage">
+    <div id="envelope" class="envelope-wrapper" onclick="openEnvelope()">
+      <div class="envelope-back"></div>
+
+      <!-- 內部信紙 -->
+      <div class="letter-card" onclick="event.stopPropagation()">
+        <!-- 未展開時的信紙露出一角預覽 -->
+        <div id="previewHeader" class="text-center pt-1">
+          <p class="serif-font text-xs text-[#9c786e] tracking-widest">To: 最在乎的妳</p>
+        </div>
+
+        <!-- 展開後的完整道歉信內容 -->
+        <div id="fullLetterContent" class="hidden opacity-0 transition-opacity duration-500">
+          <div class="flex justify-between items-baseline border-b border-[#efe0d8] pb-3 mb-4">
+            <span class="serif-font text-lg font-bold text-[#5c433d]">親愛的：</span>
+            <span class="text-xs text-[#a6857b]">對不起，讓妳失望了</span>
+          </div>
+
+          <div class="serif-font text-[15px] leading-[1.95] text-[#4f3e3a] space-y-4">
+            <p>
+              這段時間我一直在反省，之前親口答應妳的承諾，最後卻沒有做到，真的讓妳很失望、也很委屈。
+            </p>
+            <p>
+              我知道信任不是靠嘴上說說而已，當我沒有把答應妳的事放在第一位時，傷到的是妳對我的期待與安全感。這完全是我的不對，我不想找任何藉口。
+            </p>
+            <p>
+              謝謝妳一直以來的包容，這次我會用實際行動把這件事補上，也會更認真對待每一句對妳說過的承諾。
+            </p>
+            <p class="text-right font-semibold text-[#6e4f47] pt-2">
+              真心向妳道歉的 我
+            </p>
+          </div>
+
+          <!-- 互動回應區 -->
+          <div id="actionSection" class="mt-7 pt-5 border-t border-[#efe0d8] text-center">
+            <p class="text-xs text-[#9c7e75] mb-3.5">看完這封信後，願意給我一個機會補償妳嗎？</p>
+            <div class="flex gap-2.5 justify-center">
+              <button onclick="forgiveAction()" class="flex-1 py-3 px-4 rounded-xl bg-[#c9625b] hover:bg-[#b5514a] active:scale-95 text-white text-sm font-medium shadow-md transition">
+                好啦，原諒你一次 ❤️
+              </button>
+              <button onclick="talkAction()" class="py-3 px-4 rounded-xl bg-[#f5ebe6] hover:bg-[#ebd9d1] active:scale-95 text-[#6e524b] text-sm font-medium transition">
+                先好好聊聊
+              </button>
+            </div>
+          </div>
+
+          <!-- 點擊按鈕後的回饋訊息 -->
+          <div id="responseBanner" class="hidden mt-5 p-4 rounded-xl bg-[#fdf3f0] border border-[#f2d5cd] text-center">
+            <p id="responseText" class="serif-font text-sm font-semibold text-[#8c433d] leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 信封四片折疊結構 -->
+      <div class="envelope-side-left"></div>
+      <div class="envelope-side-right"></div>
+      <div class="envelope-bottom"></div>
+      <div class="envelope-flap"></div>
+
+      <!-- 中央火漆印章 -->
+      <div class="wax-seal">
+        <svg class="w-6 h-6 text-[#fff0ee]" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部點擊提示 -->
+  <p id="tapHint" class="hint-bounce text-xs text-[#9e7b72] mt-3 tracking-wider font-medium">
+    👆 點擊信封或愛心封蠟打開信件
+  </p>
+
+  <script>
+    let isOpened = false;
+
+    function openEnvelope() {
+      if (isOpened) return;
+      isOpened = true;
+
+      const envelope = document.getElementById('envelope');
+      const backdrop = document.getElementById('backdrop');
+      const tapHint = document.getElementById('tapHint');
+      const previewHeader = document.getElementById('previewHeader');
+      const fullContent = document.getElementById('fullLetterContent');
+
+      // 步驟 1：掀開上蓋並抽出信紙
+      envelope.classList.add('pulling');
+      tapHint.style.opacity = '0';
+
+      // 步驟 2：展開信紙成完整閱讀卡片
+      setTimeout(() => {
+        envelope.classList.remove('pulling');
+        envelope.classList.add('open');
+        backdrop.classList.add('active');
+        previewHeader.classList.add('hidden');
+        fullContent.classList.remove('hidden');
+
+        setTimeout(() => {
+          fullContent.classList.remove('opacity-0');
+        }, 80);
+      }, 520);
+    }
+
+    function forgiveAction() {
+      const banner = document.getElementById('responseBanner');
+      const text = document.getElementById('responseText');
+      banner.classList.remove('hidden');
+      text.innerText = '謝謝妳願意原諒我！我現在就去兌現承諾，絕對不會再讓妳失望了 ❤️';
+
+      confetti({
+        particleCount: 75,
+        spread: 65,
+        origin: { y: 0.65 },
+        colors: ['#e07a73', '#f5b7b1', '#fadbd8', '#ffffff']
+      });
+    }
+
+    function talkAction() {
+      const banner = document.getElementById('responseBanner');
+      const text = document.getElementById('responseText');
+      banner.classList.remove('hidden');
+      text.innerText = '好，我隨時都在，不管妳想說什麼我都認真聽妳說。';
+    }
+  </script>
+</body>
+</html>
